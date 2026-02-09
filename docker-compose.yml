@@ -1,0 +1,48 @@
+# docker-compose.yml
+version: "3.8"
+
+services:
+    postgres:
+        image: postgres:15-alpine
+        container_name: wedding-postgres
+        environment:
+            POSTGRES_DB: wedding
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: y4nu123
+        ports:
+            - "5433:5432"
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+        restart: unless-stopped
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres -d wedding"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    app:
+        build: .
+        container_name: wedding-cms
+        environment:
+            NODE_ENV: development
+            PORT: 3007
+            DATABASE_URL: "postgresql://postgres:y4nu123@postgres:5432/wedding"
+            PRISMA_CLI_BINARY_TARGETS: "linux-musl-openssl-3.0.x"
+        ports:
+            - "3007:3007"
+        depends_on:
+            postgres:
+                condition: service_healthy
+        command: >
+            sh -c "
+              echo 'Waiting for database...' &&
+              sleep 5 &&
+              echo 'Running database migrations...' &&
+              npx prisma migrate deploy &&
+              echo 'Starting application...' &&
+              npm start
+            "
+        restart: unless-stopped
+
+volumes:
+    postgres_data:

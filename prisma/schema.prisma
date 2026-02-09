@@ -3,6 +3,7 @@
 // ========================================
 generator client {
   provider = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {
@@ -40,9 +41,11 @@ model logs {
   method String?
   dayCount Int?
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([date])
   @@index([userId])
+  users user[]
 }
 
 model user {
@@ -54,10 +57,12 @@ model user {
   provider   AuthProvider @default(MANUAL)
   providerId String?     
   isActive   Boolean     @default(true)
+  idLogs    Int?
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
 
   refreshTokens refreshToken[]
+  logs logs? @relation(fields: [idLogs], references: [id])
 }
 
 model refreshToken {
@@ -76,4 +81,90 @@ model servicesRegistry {
   status     ServiceStatus  @default(ACTIVE)
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
+}
+
+model Invitation {
+  id        String   @id @default(cuid())
+  slug      String   @unique 
+  
+  music            String?
+  guestNameM       String? 
+  guestNameF       String? 
+  shortAddress     String? 
+  eventDateString  String? 
+  qrCodeUrl        String?
+  quotes           String? @db.Text 
+
+  groomName        String?
+  groomPhoto       String?
+  groomIg          String?
+  groomFather      String?
+  groomMother      String?
+
+  brideName        String?
+  bridePhoto       String?
+  brideIg          String?
+  brideFather      String?
+  brideMother      String?
+
+  videoUrl         String?
+  galleryPhotos    String[] 
+
+  giftReceiver     String?
+  giftAddress      String?
+  giftPhone        String?
+
+  events      InvitationEvent[]   
+  stories     InvitationStory[]   
+  banks       InvitationBank[]    
+  comments    InvitationComment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model InvitationEvent {
+  id           String      @id @default(uuid())
+  name         String      
+  dateString   String?     
+  startTime    String?     
+  endTime      String?    
+  locationName String?     
+  mapsLink     String?     
+
+  invitationId String
+  invitation   Invitation  @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+}
+
+model InvitationStory {
+  id           String      @id @default(uuid())
+  title        String?     
+  content      String?     @db.Text
+  imageUrl     String?
+
+  invitationId String
+  invitation   Invitation  @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+}
+
+model InvitationBank {
+  id           String      @id @default(uuid())
+  accountName  String      
+  accountNumber String    
+  bankName     String?     
+
+  invitationId String
+  invitation   Invitation  @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+}
+
+model InvitationComment {
+  id           String   @id @default(uuid())
+  nama         String
+  pesan        String   @db.Text
+  waktu        String   
+  isApproved   Boolean  @default(true) 
+  invitationId String
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

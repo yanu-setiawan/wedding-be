@@ -3,10 +3,14 @@ import cors, { CorsOptions } from "cors";
 import compression from "compression";
 import pinoHttp from "pino-http";
 import helmet from "helmet";
+import path from "path";
 import { logger } from "../utils/logger";
 import { respons, HttpStatus } from "../utils/respons";
-import authRoutes from "../routes/authRoutes";
+
+// --- IMPORTS ROUTES ---
 import fileRoutes from "../routes/fileRoutes";
+import cmsRoutes from "../routes/cmsRoute";
+
 import { errorHandler, notFoundHandler } from "../middlewares/errorHandler";
 
 export const app = express();
@@ -24,7 +28,7 @@ app.use(
 				defaultSrc: ["'self'"],
 				scriptSrc: ["'self'", "'unsafe-inline'"],
 				styleSrc: ["'self'", "'unsafe-inline'"],
-				imgSrc: ["'self'", "data:", "blob:"],
+				imgSrc: ["'self'", "data:", "blob:", "http:", "https:"], // Tambahkan http dan https
 				fontSrc: ["'self'"],
 				connectSrc: ["'self'"],
 				frameAncestors: ["'none'"],
@@ -35,9 +39,9 @@ app.use(
 				upgradeInsecureRequests: [],
 			},
 		},
-		crossOriginEmbedderPolicy: { policy: "require-corp" },
+		crossOriginEmbedderPolicy: false, // Nonaktifkan untuk upload file
 		crossOriginOpenerPolicy: { policy: "same-origin" },
-		crossOriginResourcePolicy: { policy: "same-origin" },
+		crossOriginResourcePolicy: { policy: "cross-origin" }, // Ubah ke cross-origin
 		originAgentCluster: true,
 		referrerPolicy: { policy: "no-referrer" },
 		strictTransportSecurity: {
@@ -70,15 +74,20 @@ const corsOptions: CorsOptions = {
 	preflightContinue: false,
 	optionsSuccessStatus: 204,
 	credentials: allowedOrigins !== "*",
+	allowedHeaders: ["Content-Type", "Authorization", "Accept", "Origin", "X-Requested-With"], // Tambahkan headers
 };
 
 app.use(cors(corsOptions));
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 app.use(compression());
+
 app.use(express.json({ limit: "100mb" }));
 app.use(express.urlencoded({ extended: true, limit: "100mb" }));
+
 app.use(pinoHttp({ logger }));
+
+app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
 app.get("/", (req, res) => res.redirect("/health"));
 app.get("/health", (req, res) => {
@@ -90,9 +99,9 @@ app.get("/health", (req, res) => {
 	return respons.success("Service is healthy", data, HttpStatus.OK, res, req);
 });
 
-app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/files", fileRoutes);
 
-app.use(notFoundHandler);
+app.use("/api/v1/invitations", cmsRoutes);
 
+app.use(notFoundHandler);
 app.use(errorHandler);
