@@ -66,16 +66,34 @@ app.use((req, res, next) => {
 	next();
 });
 
-const allowedOrigins = process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(",").map((origin) => origin.trim()) : "*";
+const rawOrigins = process.env.ALLOWED_ORIGINS;
+
+// Pastikan pengecekan "*" benar
+const allowedOrigins = rawOrigins ? rawOrigins.split(",").map((origin) => origin.trim()) : "*";
 
 const corsOptions: CorsOptions = {
-	origin: allowedOrigins === "*" ? "*" : allowedOrigins,
+	// Jika allowedOrigins adalah array, gunakan fungsi pengecekan
+	origin: (origin, callback) => {
+		// Izinkan request tanpa origin (seperti Postman atau mobile apps)
+		if (!origin || allowedOrigins === "*") {
+			return callback(null, true);
+		}
+
+		if (allowedOrigins.indexOf(origin) !== -1) {
+			callback(null, true);
+		} else {
+			console.error(`CORS Blocked for origin: ${origin}`); // Log untuk debug
+			callback(new Error("Not allowed by CORS"));
+		}
+	},
 	methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
 	preflightContinue: false,
 	optionsSuccessStatus: 204,
-	credentials: allowedOrigins !== "*",
-	allowedHeaders: ["Content-Type", "Authorization", "Accept", "Origin", "X-Requested-With"], // Tambahkan headers
+	credentials: true, 
+	allowedHeaders: ["Content-Type", "Authorization", "Accept", "Origin", "X-Requested-With"],
 };
+
+app.use(cors(corsOptions));
 
 app.use(cors(corsOptions));
 app.disable("x-powered-by");
